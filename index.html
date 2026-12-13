@@ -1,0 +1,2154 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#0284c7">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
+    <title>Denge Topu — Sahil Sürümü</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-right: env(safe-area-inset-right, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+            --safe-left: env(safe-area-inset-left, 0px);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+            touch-action: manipulation;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            overscroll-behavior: none;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: #0ea5e9;
+            position: fixed;
+            inset: 0;
+        }
+
+        h1, h2, h3, .font-display {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+
+        .coastal-panel {
+            background: rgba(255, 252, 245, 0.90);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 3px solid rgba(255, 255, 255, 0.92);
+            box-shadow: 0 20px 40px rgba(3, 105, 161, 0.25), inset 0 2px 4px rgba(255, 255, 255, 0.8);
+        }
+
+        .btn-coastal {
+            position: relative;
+            transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.12s ease, filter 0.15s ease;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18), 0 10px 20px rgba(0, 0, 0, 0.12);
+        }
+        .btn-coastal:hover {
+            filter: brightness(1.05);
+            transform: translateY(-2px);
+        }
+        .btn-coastal:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18), 0 4px 8px rgba(0, 0, 0, 0.12);
+        }
+
+        .tilt-pad {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(254, 243, 199, 0.82) 100%);
+            backdrop-filter: blur(8px);
+            border: 3px solid rgba(255, 255, 255, 0.95);
+            box-shadow: 0 8px 0 rgba(180, 83, 9, 0.35), 0 12px 24px rgba(2, 132, 199, 0.28);
+            transition: transform 0.08s ease, background 0.08s ease;
+        }
+        .tilt-pad.pressed, .tilt-pad:active {
+            transform: translateY(5px) scale(0.95);
+            background: linear-gradient(180deg, #fde68a 0%, #fcd34d 100%);
+            box-shadow: 0 3px 0 rgba(180, 83, 9, 0.4), 0 5px 12px rgba(2, 132, 199, 0.2);
+        }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(-1deg); }
+            50% { transform: translateY(-7px) rotate(1deg); }
+        }
+        .animate-float {
+            animation: floatSlow 3.5s ease-in-out infinite;
+        }
+
+        @keyframes cinematicFadeIn {
+            from { opacity: 0; transform: translateY(14px) scale(0.96); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .cinematic-title {
+            animation: cinematicFadeIn 0.7s ease-out forwards;
+        }
+
+        #hud-overlay {
+            padding-top: max(12px, var(--safe-top));
+            padding-left: max(12px, var(--safe-left));
+            padding-right: max(12px, var(--safe-right));
+        }
+        #touch-controls {
+            padding-bottom: max(16px, var(--safe-bottom));
+            padding-left: max(16px, var(--safe-left));
+            padding-right: max(16px, var(--safe-right));
+        }
+        #opening-overlay {
+            padding-top: max(16px, var(--safe-top));
+            padding-bottom: max(20px, var(--safe-bottom));
+            padding-left: max(16px, var(--safe-left));
+            padding-right: max(16px, var(--safe-right));
+        }
+
+        .level-grid::-webkit-scrollbar { width: 6px; }
+        .level-grid::-webkit-scrollbar-thumb { background: rgba(14, 165, 233, 0.4); border-radius: 9999px; }
+    </style>
+</head>
+<body>
+    <div id="game-wrapper">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- SLOW-MO SOFT VIGNETTE -->
+        <div id="slowmo-vignette" class="hidden fixed inset-0 z-10 pointer-events-none transition-opacity duration-300" style="box-shadow: inset 0 0 110px rgba(245, 158, 11, 0.42), inset 0 0 35px rgba(56, 189, 248, 0.35);"></div>
+
+        <!-- STORY CHAPTER 1 OPENING CINEMATIC OVERLAY -->
+        <div id="opening-overlay" class="hidden fixed inset-0 z-30 pointer-events-none flex flex-col items-center justify-between">
+            <!-- Top Letterbox Bar -->
+            <div class="w-full flex justify-center pt-4">
+                <div id="opening-card" class="opacity-0 transition-all duration-500 bg-sky-950/75 backdrop-blur-md text-white px-6 py-3 rounded-3xl border border-amber-200/60 shadow-2xl text-center">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.22em] text-amber-300">Hikaye Modu · Bölüm 1</div>
+                    <div class="font-display text-2xl sm:text-3xl font-bold tracking-tight mt-0.5">Güneşli İskele</div>
+                    <div id="opening-subtitle" class="text-xs sm:text-sm text-sky-100 mt-1 font-medium">Sabah güneşi doğuyor...</div>
+                </div>
+            </div>
+
+            <!-- Bottom Skip Button -->
+            <div class="w-full flex items-center justify-between pb-2">
+                <div class="bg-black/35 backdrop-blur-sm text-white/90 text-xs font-semibold px-3.5 py-1.5 rounded-full">
+                    🎬 Açılış Animasyonu
+                </div>
+                <button id="btn-skip-opening" class="pointer-events-auto btn-coastal bg-white/95 text-sky-950 font-display font-bold text-sm px-5 py-2.5 rounded-2xl border-2 border-amber-200 flex items-center gap-1.5">
+                    Atla ⏭
+                </button>
+            </div>
+        </div>
+
+        <!-- TOP HUD OVERLAY -->
+        <div id="hud-overlay" class="hidden fixed top-0 left-0 right-0 z-20 flex items-start justify-between gap-2 pointer-events-none">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
+                <div class="coastal-panel px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl flex items-center gap-2">
+                    <span class="text-base sm:text-xl">🏖️</span>
+                    <div>
+                        <div id="hud-level-label" class="text-[10px] font-bold uppercase tracking-wider text-sky-700 leading-none">Bölüm 1</div>
+                        <div id="hud-level-name" class="font-display text-xs sm:text-base font-bold text-amber-900 leading-tight">Güneşli İskele</div>
+                    </div>
+                </div>
+
+                <div class="coastal-panel px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl flex items-center gap-2">
+                    <span class="text-base sm:text-xl">🐚</span>
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-amber-700 leading-none">Puan</div>
+                        <div id="hud-score" class="font-display text-xs sm:text-base font-bold text-sky-900 leading-tight">0</div>
+                    </div>
+                </div>
+
+                <div class="coastal-panel px-3 py-1.5 sm:px-4 sm:py-2 rounded-2xl flex items-center gap-2">
+                    <span class="text-base sm:text-xl" id="hud-timer-icon">⏱️</span>
+                    <div>
+                        <div id="hud-timer-label" class="text-[10px] font-bold uppercase tracking-wider text-teal-700 leading-none">Kabuk</div>
+                        <div id="hud-timer" class="font-display text-xs sm:text-base font-bold text-slate-800 leading-tight">0/5</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+                <button id="btn-fullscreen" title="Tam Ekran" class="coastal-panel btn-coastal w-10 h-10 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-sky-800 font-bold text-base sm:text-lg">
+                    <span id="fs-icon">⛶</span>
+                </button>
+                <button id="btn-gyro" title="Telefon Eğimi (Jiroskop)" class="coastal-panel btn-coastal w-10 h-10 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-sky-800 font-bold text-base sm:text-lg">
+                    <span>📱</span>
+                </button>
+                <button id="btn-sound" title="Ses" class="coastal-panel btn-coastal w-10 h-10 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-sky-800 font-bold text-base sm:text-lg">
+                    <span id="sound-icon">🔊</span>
+                </button>
+                <button id="btn-pause" title="Duraklat" class="coastal-panel btn-coastal w-10 h-10 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-amber-900 font-bold text-base sm:text-lg">
+                    ⏸️
+                </button>
+            </div>
+        </div>
+
+        <!-- TILT GAUGE + ACTIVE POWER-UP PILLS -->
+        <div id="tilt-gauge-container" class="hidden fixed top-16 sm:top-20 left-1/2 -translate-x-1/2 z-10 pointer-events-none flex flex-col items-center gap-1.5" style="margin-top: var(--safe-top);">
+            <div class="bg-white/80 backdrop-blur-md px-3 py-1 rounded-full border border-white/90 shadow-sm flex items-center gap-2 text-[11px] font-bold text-sky-900">
+                <span>DENGE</span>
+                <div class="w-24 sm:w-32 h-2 bg-sky-200/80 rounded-full overflow-hidden relative">
+                    <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-amber-600/70 -translate-x-1/2"></div>
+                    <div id="tilt-gauge-dot" class="w-3 h-2 bg-amber-500 rounded-full absolute top-0 left-1/2 -translate-x-1/2 transition-transform duration-75"></div>
+                </div>
+                <span id="wind-badge" class="hidden text-teal-700 flex items-center gap-1">🍃 <span id="wind-dir-text">Meltem</span></span>
+            </div>
+
+            <!-- Active Power-up Status Strip -->
+            <div id="active-powerups" class="flex items-center justify-center gap-2 flex-wrap"></div>
+        </div>
+
+        <!-- BOTTOM TOUCH CONTROLS (ANDROID OPTIMIZED) -->
+        <div id="touch-controls" class="hidden fixed bottom-0 left-0 right-0 z-20 flex items-center justify-between pointer-events-none">
+            <button id="btn-tilt-left" aria-label="Sola Eğ" class="tilt-pad pointer-events-auto w-24 h-20 sm:w-28 sm:h-24 rounded-3xl flex flex-col items-center justify-center text-amber-950 active:outline-none">
+                <svg class="w-9 h-9 sm:w-10 sm:h-10 text-sky-700" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                </svg>
+                <span class="font-display text-xs sm:text-sm font-bold tracking-wide text-amber-900">SOL</span>
+            </button>
+
+            <div class="hidden md:flex bg-white/70 backdrop-blur-sm px-4 py-2 rounded-full border border-white/80 text-xs font-semibold text-sky-900 shadow-sm">
+                ◀ / ▶ Tuşları, Ekranı Sürükleme veya Dokunmatik Pedler
+            </div>
+
+            <button id="btn-tilt-right" aria-label="Sağa Eğ" class="tilt-pad pointer-events-auto w-24 h-20 sm:w-28 sm:h-24 rounded-3xl flex flex-col items-center justify-center text-amber-950 active:outline-none">
+                <svg class="w-9 h-9 sm:w-10 sm:h-10 text-sky-700" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                </svg>
+                <span class="font-display text-xs sm:text-sm font-bold tracking-wide text-amber-900">SAĞ</span>
+            </button>
+        </div>
+
+        <!-- TOAST NOTIFICATION -->
+        <div id="toast-msg" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-300 bg-sky-900/92 text-white px-5 py-2.5 rounded-full text-sm font-semibold shadow-xl border border-sky-400/40 text-center max-w-[90vw]">
+            Bildirim
+        </div>
+
+        <!-- MAIN MENU -->
+        <div id="menu-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-sky-950/20 backdrop-blur-[2px]">
+            <div class="coastal-panel w-full max-w-lg rounded-[2rem] p-6 sm:p-8 text-center relative overflow-hidden">
+                <div class="inline-flex items-center gap-2 bg-amber-100 border border-amber-300 text-amber-900 px-4 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-3 shadow-sm">
+                    <span>☀️ Android Uyumlu · Sahil Sürümü</span>
+                </div>
+
+                <h1 class="font-display text-3xl sm:text-5xl font-bold text-sky-950 tracking-tight leading-tight animate-float">
+                    Denge <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-600 via-teal-500 to-amber-500">Topu</span>
+                </h1>
+
+                <p class="mt-2.5 text-sm sm:text-base text-slate-600 font-medium max-w-md mx-auto">
+                    Ahşap iskeleleri dengele, güçlendiricileri kap, altın kabukları topla ve plaj topunu dalgalardan koru!
+                </p>
+
+                <!-- Power-up Mini Legend -->
+                <div class="mt-4 flex items-center justify-center gap-2 flex-wrap text-[11px] font-bold">
+                    <span class="bg-cyan-50 border border-cyan-200 text-cyan-800 px-2.5 py-1 rounded-full">🧲 Mıknatıs</span>
+                    <span class="bg-emerald-50 border border-emerald-200 text-emerald-800 px-2.5 py-1 rounded-full">🛡️ Rüzgar Kalkanı</span>
+                    <span class="bg-amber-50 border border-amber-200 text-amber-800 px-2.5 py-1 rounded-full">⏳ Yavaşlatma</span>
+                </div>
+
+                <div class="mt-4 grid grid-cols-2 gap-3 max-w-sm mx-auto">
+                    <div class="bg-sky-50/90 border-2 border-sky-200/80 rounded-2xl p-2.5">
+                        <div class="text-[11px] font-bold uppercase text-sky-700">Hikaye Yıldızı</div>
+                        <div id="menu-stars-count" class="font-display text-xl font-bold text-amber-500">0 / 15 ★</div>
+                    </div>
+                    <div class="bg-amber-50/90 border-2 border-amber-200/80 rounded-2xl p-2.5">
+                        <div class="text-[11px] font-bold uppercase text-amber-800">Sonsuz Rekor</div>
+                        <div id="menu-endless-best" class="font-display text-xl font-bold text-sky-800">0.0s</div>
+                    </div>
+                </div>
+
+                <div class="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
+                    <button id="btn-play-campaign" class="btn-coastal flex-1 bg-gradient-to-b from-amber-400 to-amber-500 text-amber-950 font-display text-lg sm:text-xl font-bold py-3.5 px-6 rounded-2xl border-2 border-amber-200 flex items-center justify-center gap-2">
+                        <span>📖</span> Hikaye Modu
+                    </button>
+                    <button id="btn-play-endless" class="btn-coastal flex-1 bg-gradient-to-b from-teal-400 to-sky-600 text-white font-display text-lg sm:text-xl font-bold py-3.5 px-6 rounded-2xl border-2 border-teal-200 flex items-center justify-center gap-2">
+                        <span>🌊</span> Sonsuz Mod
+                    </button>
+                </div>
+
+                <div class="mt-5 pt-3 border-t border-amber-900/10 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] font-semibold text-slate-600">
+                    <span>👆 Sol/Sağ Ped</span>
+                    <span>↔️ Ekranı Sürükle</span>
+                    <span>📱 Jiroskop Eğimi</span>
+                    <span>📳 Titreşimli Geri Bildirim</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- STORY LEVEL SELECT -->
+        <div id="level-select-screen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-sky-950/30 backdrop-blur-sm">
+            <div class="coastal-panel w-full max-w-xl rounded-[2rem] p-5 sm:p-7 flex flex-col max-h-[88vh]">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-teal-700">Hikaye Modu · Sahil Takımadaları</span>
+                        <h2 class="font-display text-2xl sm:text-3xl font-bold text-sky-950">Bir İskele Seç</h2>
+                    </div>
+                    <button id="btn-back-menu" class="btn-coastal bg-white hover:bg-amber-50 text-slate-700 font-bold px-4 py-2 rounded-xl border border-slate-200 text-sm">
+                        ✕ Geri
+                    </button>
+                </div>
+
+                <div id="level-grid" class="level-grid grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto pr-1 py-1"></div>
+            </div>
+        </div>
+
+        <!-- PAUSE MODAL -->
+        <div id="pause-screen" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-sky-950/40 backdrop-blur-sm">
+            <div class="coastal-panel w-full max-w-sm rounded-[2rem] p-6 sm:p-8 text-center">
+                <div class="text-4xl mb-2">⛱️</div>
+                <h2 class="font-display text-3xl font-bold text-sky-950">Oyun Duraklatıldı</h2>
+                <p class="text-sm text-slate-600 mt-1">Dalgaların sesinde kısa bir mola.</p>
+
+                <div class="mt-6 flex flex-col gap-3">
+                    <button id="btn-resume" class="btn-coastal w-full bg-gradient-to-b from-teal-400 to-sky-600 text-white font-display text-lg font-bold py-3 rounded-2xl border-2 border-teal-200">
+                        ▶ Devam Et
+                    </button>
+                    <button id="btn-restart-pause" class="btn-coastal w-full bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 font-display text-lg font-bold py-3 rounded-2xl border-2 border-amber-200">
+                        ↻ Yeniden Başlat
+                    </button>
+                    <button id="btn-quit-menu" class="btn-coastal w-full bg-white text-slate-700 font-display text-base font-bold py-3 rounded-2xl border-2 border-slate-200">
+                        🏠 Ana Menü
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- RESULT MODAL -->
+        <div id="result-screen" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-sky-950/40 backdrop-blur-sm">
+            <div class="coastal-panel w-full max-w-md rounded-[2rem] p-6 sm:p-8 text-center">
+                <div id="result-emoji" class="text-5xl mb-2 animate-float">🌊</div>
+                <h2 id="result-title" class="font-display text-3xl sm:text-4xl font-bold text-sky-950">Cup!</h2>
+                <p id="result-subtitle" class="text-sm sm:text-base text-slate-600 mt-1 font-medium">Top dalgalara yuvarlandı.</p>
+
+                <div id="result-stars" class="hidden my-4 flex items-center justify-center gap-2 text-3xl sm:text-4xl">
+                    <span>★</span><span>★</span><span>★</span>
+                </div>
+
+                <div class="my-5 bg-white/80 border-2 border-sky-100 rounded-2xl p-4 grid grid-cols-3 gap-2">
+                    <div>
+                        <div class="text-[11px] font-bold uppercase text-slate-500">Puan</div>
+                        <div id="result-score" class="font-display text-xl font-bold text-sky-900">0</div>
+                    </div>
+                    <div>
+                        <div class="text-[11px] font-bold uppercase text-slate-500">Kabuk</div>
+                        <div id="result-shells" class="font-display text-xl font-bold text-amber-600">0/0</div>
+                    </div>
+                    <div>
+                        <div class="text-[11px] font-bold uppercase text-slate-500">Süre</div>
+                        <div id="result-time" class="font-display text-xl font-bold text-teal-700">0.0s</div>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <button id="btn-result-primary" class="btn-coastal flex-1 bg-gradient-to-b from-amber-400 to-amber-500 text-amber-950 font-display text-lg font-bold py-3.5 px-5 rounded-2xl border-2 border-amber-200">
+                        ↻ Tekrar Dene
+                    </button>
+                    <button id="btn-result-menu" class="btn-coastal bg-white text-slate-700 font-display text-base font-bold py-3.5 px-5 rounded-2xl border-2 border-slate-200">
+                        🏠 Menü
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * DENGE TOPU — SAHİL SÜRÜMÜ (Android PWA Edition)
+         * - Hikaye Modu (5 bölüm) + Bölüm 1 Sinematik Açılış Animasyonu
+         * - Sonsuz Hayatta Kalma Modu
+         * - Güçlendiriciler: Mıknatıs, Rüzgar Kalkanı, Yavaşlatma Kum Saati
+         * - Android optimizasyonları: Dokunmatik, Jiroskop, Titreşim (Haptics),
+         *   Tam Ekran, Wake Lock, Safe Area Insets, Offline Service Worker
+         * ============================================================================
+         */
+
+        // Register Service Worker for Android PWA offline installability
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(() => {});
+            });
+        }
+
+        // --- HAPTIC FEEDBACK HELPER (Android Vibration API) ---
+        function haptic(pattern) {
+            try {
+                if (navigator.vibrate) navigator.vibrate(pattern);
+            } catch (e) {}
+        }
+
+        // --- WAKE LOCK (Keep Android Screen Awake During Gameplay) ---
+        let wakeLock = null;
+        async function requestWakeLock() {
+            try {
+                if ('wakeLock' in navigator && !wakeLock) {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                    wakeLock.addEventListener('release', () => { wakeLock = null; });
+                }
+            } catch (e) {}
+        }
+
+        // --- 1. WEB AUDIO SYNTHESIZER ---
+        class CoastalAudio {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+                this.lastRollSoundTime = 0;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            }
+            toggle() {
+                this.enabled = !this.enabled;
+                if (this.enabled) this.init();
+                return this.enabled;
+            }
+            playTap() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(520, now);
+                osc.frequency.exponentialRampToValueAtTime(220, now + 0.06);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(now); osc.stop(now + 0.065);
+            }
+            playBounce(intensity = 0.7) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(160 + intensity * 60, now);
+                osc.frequency.exponentialRampToValueAtTime(58, now + 0.14);
+                gain.gain.setValueAtTime(0.22 * intensity, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(now); osc.stop(now + 0.17);
+            }
+            playShellCollect(combo = 1) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const baseFreq = 587.33 * Math.pow(1.06, Math.min(combo, 8));
+                [1, 1.5].forEach((mult, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(baseFreq * mult, now + idx * 0.045);
+                    gain.gain.setValueAtTime(0.15, now + idx * 0.045);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.045 + 0.34);
+                    osc.connect(gain); gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.045); osc.stop(now + idx * 0.045 + 0.35);
+                });
+            }
+            playPowerUp(type) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const freqs = type === 'magnet'
+                    ? [440, 587, 880]
+                    : type === 'shield'
+                        ? [392, 523, 659, 784]
+                        : [659, 523, 392, 523];
+                freqs.forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type === 'slowmo' ? 'sine' : 'triangle';
+                    const start = now + i * 0.065;
+                    osc.frequency.setValueAtTime(f, start);
+                    gain.gain.setValueAtTime(0.16, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+                    osc.connect(gain); gain.connect(this.ctx.destination);
+                    osc.start(start); osc.stop(start + 0.3);
+                });
+            }
+            playWoodCreak(intensity = 0.5) {
+                if (!this.enabled || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                if (now - this.lastRollSoundTime < 0.16) return;
+                this.lastRollSoundTime = now;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(110 + intensity * 45, now);
+                osc.frequency.exponentialRampToValueAtTime(75, now + 0.09);
+                gain.gain.setValueAtTime(Math.min(0.055, intensity * 0.045), now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(now); osc.stop(now + 0.095);
+            }
+            playSplash() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * 0.65;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (this.ctx.sampleRate * 0.22));
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.setValueAtTime(650, now);
+                filter.frequency.exponentialRampToValueAtTime(180, now + 0.6);
+                filter.Q.value = 1.2;
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.32, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+                noise.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+            playVictory() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    const start = now + i * 0.1;
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.18, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+                    osc.connect(gain); gain.connect(this.ctx.destination);
+                    osc.start(start); osc.stop(start + 0.46);
+                });
+            }
+        }
+        const audio = new CoastalAudio();
+
+        // --- 2. POWER-UP DEFINITIONS ---
+        const POWERUP_TYPES = {
+            magnet: {
+                id: 'magnet',
+                label: 'Mıknatıs',
+                icon: '🧲',
+                duration: 7.0,
+                color: '#06b6d4',
+                glow: 'rgba(6, 182, 212, 0.35)',
+                badgeClass: 'bg-cyan-500/90 text-white border-cyan-200'
+            },
+            shield: {
+                id: 'shield',
+                label: 'Rüzgar Kalkanı',
+                icon: '🛡️',
+                duration: 8.0,
+                color: '#10b981',
+                glow: 'rgba(16, 185, 129, 0.35)',
+                badgeClass: 'bg-emerald-500/90 text-white border-emerald-200'
+            },
+            slowmo: {
+                id: 'slowmo',
+                label: 'Yavaşlatma',
+                icon: '⏳',
+                duration: 6.0,
+                color: '#f59e0b',
+                glow: 'rgba(245, 158, 11, 0.38)',
+                badgeClass: 'bg-amber-500/90 text-amber-950 border-amber-200'
+            }
+        };
+
+        // --- 3. STORY LEVELS ---
+        const LEVELS = [
+            {
+                id: 1,
+                name: "Güneşli İskele",
+                subtitle: "Sinematik açılış, sakin dalgalar ve geniş tahta",
+                beamWidthRatio: 0.62,
+                maxTiltDeg: 26,
+                tiltSpeed: 1.55,
+                gravity: 680,
+                friction: 0.992,
+                windStrength: 0,
+                windInterval: 0,
+                targetTime: 18,
+                shellsCount: 5,
+                skyTheme: 'morning',
+                movingPivot: false,
+                hasOpening: true
+            },
+            {
+                id: 2,
+                name: "Gelgit Tahterevallisi",
+                subtitle: "Okyanus dalgaları iskeleyi yukarı aşağı sallar",
+                beamWidthRatio: 0.56,
+                maxTiltDeg: 28,
+                tiltSpeed: 1.7,
+                gravity: 730,
+                friction: 0.993,
+                windStrength: 32,
+                windInterval: 5.5,
+                targetTime: 22,
+                shellsCount: 6,
+                skyTheme: 'noon',
+                movingPivot: true,
+                pivotAmpY: 16,
+                pivotSpeed: 1.6
+            },
+            {
+                id: 3,
+                name: "Okyanus Meltemi",
+                subtitle: "Rüzgar esintileri topu iter, kalkanı yakala!",
+                beamWidthRatio: 0.52,
+                maxTiltDeg: 30,
+                tiltSpeed: 1.85,
+                gravity: 760,
+                friction: 0.994,
+                windStrength: 135,
+                windInterval: 4.2,
+                targetTime: 25,
+                shellsCount: 7,
+                skyTheme: 'noon',
+                movingPivot: true,
+                pivotAmpY: 12,
+                pivotSpeed: 1.3
+            },
+            {
+                id: 4,
+                name: "Günbatımı Takımadaları",
+                subtitle: "Daralan köprü ve sallanan altın saat gelgiti",
+                beamWidthRatio: 0.46,
+                maxTiltDeg: 32,
+                tiltSpeed: 2.0,
+                gravity: 800,
+                friction: 0.994,
+                windStrength: 165,
+                windInterval: 3.6,
+                targetTime: 28,
+                shellsCount: 8,
+                skyTheme: 'sunset',
+                movingPivot: true,
+                pivotAmpX: 38,
+                pivotAmpY: 18,
+                pivotSpeed: 1.7
+            },
+            {
+                id: 5,
+                name: "Fırtınalı İskele",
+                subtitle: "Sert rüzgarlar, dik açılar ve usta dengesi",
+                beamWidthRatio: 0.42,
+                maxTiltDeg: 34,
+                tiltSpeed: 2.15,
+                gravity: 850,
+                friction: 0.995,
+                windStrength: 215,
+                windInterval: 3.0,
+                targetTime: 32,
+                shellsCount: 9,
+                skyTheme: 'storm',
+                movingPivot: true,
+                pivotAmpX: 48,
+                pivotAmpY: 22,
+                pivotSpeed: 2.1
+            }
+        ];
+
+        // --- 4. SAVE DATA & CANVAS ---
+        const STORAGE_KEY = 'denge_topu_android_v1';
+        let saveData = { stars: {}, endlessBestTime: 0, endlessBestScore: 0 };
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) saveData = { ...saveData, ...JSON.parse(raw) };
+        } catch (e) {}
+        function persistSave() {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData)); } catch (e) {}
+        }
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        function resizeCanvas() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            dpr = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // --- 5. GAME STATE ---
+        const state = {
+            screen: 'menu', // 'menu', 'levels', 'opening', 'playing', 'paused', 'result'
+            mode: 'campaign',
+            currentLevelIndex: 0,
+            score: 0,
+            elapsedTime: 0,
+            shellsCollected: 0,
+            totalShells: 0,
+            combo: 0,
+            shakeTime: 0,
+            shakeAmp: 0,
+
+            // Opening Cinematic State (Chapter 1)
+            opening: {
+                t: 0,
+                duration: 5.0,
+                bounced1: false,
+                bounced2: false,
+                pierSplashed: false,
+                sunProgress: 0,
+                pierOffsetY: 220,
+                ballDropY: -120,
+                ballScaleX: 1,
+                ballScaleY: 1,
+                shellsAlpha: 0,
+                cameraZoom: 1.12
+            },
+
+            beam: {
+                baseX: width / 2,
+                baseY: height * 0.56,
+                x: width / 2,
+                y: height * 0.56,
+                width: 340,
+                thickness: 22,
+                angle: 0,
+                angularVel: 0,
+                maxAngle: 0.48
+            },
+
+            ball: {
+                s: 0,
+                v: 0,
+                radius: 20,
+                rotation: 0,
+                onBeam: true,
+                worldX: width / 2,
+                worldY: height * 0.56 - 20,
+                vx: 0,
+                vy: 0,
+                trail: []
+            },
+
+            goal: {
+                s: 0,
+                width: 58,
+                holdProgress: 0,
+                requiredHold: 1.35,
+                active: false
+            },
+
+            // Power-up State
+            powerUpsOnBeam: [],
+            activePowerUps: {
+                magnet: 0,
+                shield: 0,
+                slowmo: 0
+            },
+            powerUpSpawnTimer: 6.0,
+
+            shells: [],
+            particles: [],
+            splashes: [],
+            windParticles: [],
+            seagulls: [],
+            clouds: [],
+
+            wind: {
+                currentForce: 0,
+                targetForce: 0,
+                timer: 0,
+                nextChange: 3.5
+            },
+
+            input: {
+                left: false,
+                right: false,
+                dragActive: false,
+                dragStartX: 0,
+                dragDelta: 0,
+                gyroEnabled: false,
+                gyroGamma: 0
+            }
+        };
+
+        function triggerShake(amp = 6, duration = 0.22) {
+            state.shakeAmp = Math.max(state.shakeAmp, amp);
+            state.shakeTime = Math.max(state.shakeTime, duration);
+        }
+
+        function initAmbientScenery() {
+            state.clouds = [];
+            for (let i = 0; i < 6; i++) {
+                state.clouds.push({
+                    x: Math.random() * width,
+                    y: 45 + Math.random() * (height * 0.24),
+                    scale: 0.6 + Math.random() * 0.7,
+                    speed: 8 + Math.random() * 14
+                });
+            }
+            state.seagulls = [];
+            for (let i = 0; i < 5; i++) {
+                state.seagulls.push({
+                    x: Math.random() * width,
+                    y: 70 + Math.random() * (height * 0.24),
+                    speed: 38 + Math.random() * 35,
+                    wingPhase: Math.random() * Math.PI * 2,
+                    scale: 0.65 + Math.random() * 0.45,
+                    dir: Math.random() > 0.5 ? 1 : -1
+                });
+            }
+            state.windParticles = [];
+            for (let i = 0; i < 28; i++) {
+                state.windParticles.push({
+                    x: Math.random() * width,
+                    y: height * 0.2 + Math.random() * (height * 0.55),
+                    len: 25 + Math.random() * 45,
+                    speed: 120 + Math.random() * 180,
+                    alpha: 0.15 + Math.random() * 0.35
+                });
+            }
+        }
+        initAmbientScenery();
+
+        // --- 6. LEVEL, OPENING & ENDLESS SETUP ---
+        function startLevel(index) {
+            state.mode = 'campaign';
+            state.currentLevelIndex = index;
+            const cfg = LEVELS[index];
+
+            resetRunState(cfg);
+            spawnCampaignShells(cfg);
+            spawnCampaignPowerUp(cfg);
+            requestWakeLock();
+
+            if (cfg.hasOpening) {
+                startOpeningAnimation();
+            } else {
+                setScreen('playing');
+            }
+        }
+
+        function startOpeningAnimation() {
+            const op = state.opening;
+            op.t = 0;
+            op.bounced1 = false;
+            op.bounced2 = false;
+            op.pierSplashed = false;
+            op.sunProgress = 0;
+            op.pierOffsetY = height * 0.32;
+            op.ballDropY = -height * 0.45;
+            op.ballScaleX = 1;
+            op.ballScaleY = 1;
+            op.shellsAlpha = 0;
+            op.cameraZoom = 1.12;
+
+            state.beam.angle = 0;
+            state.beam.angularVel = 0;
+            state.ball.s = 0;
+            state.ball.v = 0;
+
+            const card = document.getElementById('opening-card');
+            card.classList.remove('opacity-100', 'cinematic-title');
+            card.classList.add('opacity-0');
+            document.getElementById('opening-subtitle').textContent = 'Sabah güneşi doğuyor...';
+
+            setScreen('opening');
+        }
+
+        function finishOpeningAnimation() {
+            state.opening.shellsAlpha = 1;
+            state.opening.pierOffsetY = 0;
+            state.opening.ballDropY = 0;
+            state.opening.ballScaleX = 1;
+            state.opening.ballScaleY = 1;
+            state.opening.sunProgress = 1;
+            state.opening.cameraZoom = 1;
+            state.beam.angle = (Math.random() > 0.5 ? 1 : -1) * 0.032;
+            updateBallWorldPosition();
+            setScreen('playing');
+            showToast('Kabukları topla ve Tiki Fenerine ulaş! 🏖️');
+        }
+
+        function startEndless() {
+            state.mode = 'endless';
+            const endlessCfg = {
+                id: 99,
+                name: "Sonsuz Sörf",
+                beamWidthRatio: 0.54,
+                maxTiltDeg: 32,
+                tiltSpeed: 1.95,
+                gravity: 760,
+                friction: 0.993,
+                windStrength: 90,
+                windInterval: 4.0,
+                skyTheme: 'morning',
+                movingPivot: true,
+                pivotAmpX: 25,
+                pivotAmpY: 14,
+                pivotSpeed: 1.4
+            };
+            resetRunState(endlessCfg);
+            spawnEndlessShell();
+            state.powerUpSpawnTimer = 4.5;
+            requestWakeLock();
+            setScreen('playing');
+        }
+
+        function resetRunState(cfg) {
+            state.score = 0;
+            state.elapsedTime = 0;
+            state.shellsCollected = 0;
+            state.combo = 0;
+            state.particles = [];
+            state.splashes = [];
+            state.powerUpsOnBeam = [];
+            state.activePowerUps = { magnet: 0, shield: 0, slowmo: 0 };
+            state.powerUpSpawnTimer = 6.5;
+            state.opening.shellsAlpha = 1;
+            state.opening.pierOffsetY = 0;
+            state.opening.ballDropY = 0;
+            state.opening.ballScaleX = 1;
+            state.opening.ballScaleY = 1;
+            state.opening.sunProgress = 1;
+            state.opening.cameraZoom = 1;
+
+            const minDim = Math.min(width, height);
+            const computedBeamWidth = Math.max(230, Math.min(width * 0.84, width * cfg.beamWidthRatio));
+
+            state.beam.baseX = width / 2;
+            state.beam.baseY = height * 0.55;
+            state.beam.x = state.beam.baseX;
+            state.beam.y = state.beam.baseY;
+            state.beam.width = computedBeamWidth;
+            state.beam.thickness = Math.max(18, Math.min(24, minDim * 0.032));
+            state.beam.angle = (Math.random() > 0.5 ? 1 : -1) * 0.035;
+            state.beam.angularVel = 0;
+            state.beam.maxAngle = (cfg.maxTiltDeg * Math.PI) / 180;
+
+            state.ball.radius = Math.max(16, Math.min(22, minDim * 0.03));
+            state.ball.s = 0;
+            state.ball.v = 0;
+            state.ball.rotation = 0;
+            state.ball.onBeam = true;
+            state.ball.trail = [];
+            updateBallWorldPosition();
+
+            state.wind.currentForce = 0;
+            state.wind.targetForce = 0;
+            state.wind.timer = 0;
+            state.wind.nextChange = cfg.windInterval || 4.0;
+
+            if (state.mode === 'campaign') {
+                const side = Math.random() > 0.5 ? 1 : -1;
+                state.goal.s = side * (state.beam.width * 0.31);
+                state.goal.width = Math.max(54, state.ball.radius * 3.1);
+                state.goal.holdProgress = 0;
+                state.goal.active = false;
+            } else {
+                state.goal.active = false;
+            }
+
+            document.getElementById('slowmo-vignette').classList.add('hidden');
+            updateHUD();
+        }
+
+        function spawnCampaignShells(cfg) {
+            state.shells = [];
+            state.totalShells = cfg.shellsCount;
+            const usableHalf = state.beam.width * 0.42;
+            for (let i = 0; i < cfg.shellsCount; i++) {
+                const t = cfg.shellsCount === 1 ? 0.5 : i / (cfg.shellsCount - 1);
+                let sPos = -usableHalf + t * (usableHalf * 2);
+                if (Math.abs(sPos) < 28) sPos += (sPos >= 0 ? 34 : -34);
+                state.shells.push({
+                    s: sPos,
+                    collected: false,
+                    bobPhase: i * 0.9,
+                    isPearl: i % 3 === 2
+                });
+            }
+        }
+
+        function spawnCampaignPowerUp(cfg) {
+            const usableHalf = state.beam.width * 0.36;
+            // Level 1 introduces Magnet; later levels spawn random useful power-ups
+            let type = 'magnet';
+            if (cfg.id === 2) type = 'slowmo';
+            else if (cfg.id === 3) type = 'shield';
+            else if (cfg.id >= 4) {
+                const pool = ['shield', 'slowmo', 'magnet'];
+                type = pool[Math.floor(Math.random() * pool.length)];
+            }
+            state.powerUpsOnBeam.push({
+                type,
+                s: (cfg.id % 2 === 0 ? -1 : 1) * (usableHalf * 0.55),
+                collected: false,
+                bobPhase: Math.random() * Math.PI * 2
+            });
+        }
+
+        function spawnEndlessPowerUp() {
+            if (state.powerUpsOnBeam.filter(p => !p.collected).length >= 1) return;
+            const pool = ['magnet', 'shield', 'slowmo'];
+            const type = pool[Math.floor(Math.random() * pool.length)];
+            const usableHalf = state.beam.width * 0.38;
+            let sPos = (Math.random() * 2 - 1) * usableHalf;
+            if (Math.abs(sPos - state.ball.s) < 60) {
+                sPos = state.ball.s > 0 ? -usableHalf * 0.6 : usableHalf * 0.6;
+            }
+            state.powerUpsOnBeam.push({
+                type,
+                s: sPos,
+                collected: false,
+                bobPhase: Math.random() * Math.PI * 2
+            });
+        }
+
+        function spawnEndlessShell() {
+            const usableHalf = state.beam.width * 0.41;
+            let sPos = (Math.random() * 2 - 1) * usableHalf;
+            if (Math.abs(sPos - state.ball.s) < 65) {
+                sPos = state.ball.s > 0 ? -usableHalf * 0.7 : usableHalf * 0.7;
+            }
+            state.shells.push({
+                s: sPos,
+                collected: false,
+                bobPhase: Math.random() * Math.PI * 2,
+                isPearl: Math.random() > 0.65
+            });
+        }
+
+        // --- 7. SCREENS & HUD ---
+        const screens = {
+            menu: document.getElementById('menu-screen'),
+            levels: document.getElementById('level-select-screen'),
+            paused: document.getElementById('pause-screen'),
+            result: document.getElementById('result-screen'),
+            opening: document.getElementById('opening-overlay')
+        };
+        const hudOverlay = document.getElementById('hud-overlay');
+        const touchControls = document.getElementById('touch-controls');
+        const tiltGaugeContainer = document.getElementById('tilt-gauge-container');
+
+        function setScreen(newScreen) {
+            state.screen = newScreen;
+            Object.values(screens).forEach(el => el.classList.add('hidden'));
+
+            const isPlayingOrPaused = newScreen === 'playing' || newScreen === 'paused';
+            hudOverlay.classList.toggle('hidden', !isPlayingOrPaused);
+            touchControls.classList.toggle('hidden', newScreen !== 'playing');
+            tiltGaugeContainer.classList.toggle('hidden', newScreen !== 'playing');
+
+            if (newScreen === 'menu') {
+                refreshMenuStats();
+                screens.menu.classList.remove('hidden');
+                document.getElementById('slowmo-vignette').classList.add('hidden');
+            } else if (newScreen === 'levels') {
+                renderLevelGrid();
+                screens.levels.classList.remove('hidden');
+            } else if (newScreen === 'opening') {
+                screens.opening.classList.remove('hidden');
+            } else if (newScreen === 'paused') {
+                screens.paused.classList.remove('hidden');
+            } else if (newScreen === 'result') {
+                screens.result.classList.remove('hidden');
+                document.getElementById('slowmo-vignette').classList.add('hidden');
+            }
+        }
+
+        function refreshMenuStats() {
+            const totalStars = Object.values(saveData.stars).reduce((a, b) => a + b, 0);
+            document.getElementById('menu-stars-count').textContent = `${totalStars} / ${LEVELS.length * 3} ★`;
+            document.getElementById('menu-endless-best').textContent = `${saveData.endlessBestTime.toFixed(1)}s`;
+        }
+
+        function renderLevelGrid() {
+            const grid = document.getElementById('level-grid');
+            grid.innerHTML = '';
+            LEVELS.forEach((lvl, idx) => {
+                const earnedStars = saveData.stars[lvl.id] || 0;
+                const prevStars = idx === 0 ? 1 : (saveData.stars[LEVELS[idx - 1].id] || 0);
+                const unlocked = idx === 0 || prevStars > 0 || earnedStars > 0;
+
+                const card = document.createElement('button');
+                card.className = `btn-coastal text-left p-4 rounded-2xl border-2 transition-all flex flex-col justify-between ${
+                    unlocked
+                        ? 'bg-white/95 border-sky-200 hover:border-amber-400 cursor-pointer'
+                        : 'bg-slate-100/80 border-slate-200 opacity-70 cursor-not-allowed'
+                }`;
+                const starHtml = [1, 2, 3].map(s =>
+                    `<span class="${s <= earnedStars ? 'text-amber-400' : 'text-slate-300'}">★</span>`
+                ).join('');
+                card.innerHTML = `
+                    <div class="flex items-center justify-between w-full mb-1">
+                        <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full ${
+                            unlocked ? 'bg-sky-100 text-sky-800' : 'bg-slate-200 text-slate-500'
+                        }">Bölüm ${lvl.id}</span>
+                        <div class="text-lg leading-none">${unlocked ? starHtml : '🔒'}</div>
+                    </div>
+                    <div class="font-display text-lg font-bold text-slate-900 mt-1">${lvl.name}</div>
+                    <div class="text-xs text-slate-500 mt-0.5">${lvl.subtitle}</div>
+                `;
+                card.addEventListener('click', () => {
+                    if (unlocked) {
+                        audio.playTap();
+                        startLevel(idx);
+                    } else {
+                        showToast(`${lvl.name} kilidini açmak için Bölüm ${idx}’i tamamla!`);
+                    }
+                });
+                grid.appendChild(card);
+            });
+        }
+
+        function updateHUD() {
+            if (state.mode === 'campaign') {
+                const cfg = LEVELS[state.currentLevelIndex];
+                document.getElementById('hud-level-label').textContent = `Bölüm ${cfg.id}`;
+                document.getElementById('hud-level-name').textContent = cfg.name;
+                document.getElementById('hud-timer-icon').textContent = '🐚';
+                document.getElementById('hud-timer-label').textContent = 'Kabuk';
+                document.getElementById('hud-timer').textContent = `${state.shellsCollected}/${state.totalShells}`;
+            } else {
+                document.getElementById('hud-level-label').textContent = 'Hayatta Kal';
+                document.getElementById('hud-level-name').textContent = 'Sonsuz Sörf';
+                document.getElementById('hud-timer-icon').textContent = '⏱️';
+                document.getElementById('hud-timer-label').textContent = 'Süre';
+                document.getElementById('hud-timer').textContent = `${state.elapsedTime.toFixed(1)}s`;
+            }
+
+            document.getElementById('hud-score').textContent = Math.floor(state.score);
+
+            const tiltNorm = Math.max(-1, Math.min(1, state.beam.angle / state.beam.maxAngle));
+            document.getElementById('tilt-gauge-dot').style.transform = `translate(calc(-50% + ${tiltNorm * 44}px), 0)`;
+
+            const windBadge = document.getElementById('wind-badge');
+            if (state.activePowerUps.shield > 0) {
+                windBadge.classList.remove('hidden');
+                document.getElementById('wind-dir-text').textContent = 'Kalkan Aktif';
+            } else if (Math.abs(state.wind.currentForce) > 15) {
+                windBadge.classList.remove('hidden');
+                document.getElementById('wind-dir-text').textContent = state.wind.currentForce > 0 ? 'Meltem →' : '← Meltem';
+            } else {
+                windBadge.classList.add('hidden');
+            }
+
+            // Active Power-up Countdown Badges
+            const container = document.getElementById('active-powerups');
+            let html = '';
+            Object.keys(POWERUP_TYPES).forEach(key => {
+                const rem = state.activePowerUps[key];
+                if (rem > 0) {
+                    const p = POWERUP_TYPES[key];
+                    html += `<div class="px-2.5 py-0.5 rounded-full border text-[11px] font-bold shadow flex items-center gap-1 ${p.badgeClass}">
+                        <span>${p.icon}</span>
+                        <span>${rem.toFixed(1)}s</span>
+                    </div>`;
+                }
+            });
+            container.innerHTML = html;
+
+            document.getElementById('slowmo-vignette').classList.toggle('hidden', state.activePowerUps.slowmo <= 0 || state.screen !== 'playing');
+        }
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast-msg');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toast.classList.add('opacity-0'), 2500);
+        }
+
+        // --- 8. INPUT HANDLING ---
+        const btnLeft = document.getElementById('btn-tilt-left');
+        const btnRight = document.getElementById('btn-tilt-right');
+
+        function bindHoldButton(el, dir) {
+            const start = (e) => {
+                e.preventDefault();
+                audio.init();
+                state.input[dir] = true;
+                el.classList.add('pressed');
+            };
+            const end = (e) => {
+                e.preventDefault();
+                state.input[dir] = false;
+                el.classList.remove('pressed');
+            };
+            el.addEventListener('touchstart', start, { passive: false });
+            el.addEventListener('touchend', end, { passive: false });
+            el.addEventListener('touchcancel', end, { passive: false });
+            el.addEventListener('mousedown', start);
+            window.addEventListener('mouseup', () => {
+                if (state.input[dir]) {
+                    state.input[dir] = false;
+                    el.classList.remove('pressed');
+                }
+            });
+        }
+        bindHoldButton(btnLeft, 'left');
+        bindHoldButton(btnRight, 'right');
+
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                state.input.left = true; btnLeft.classList.add('pressed');
+            }
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                state.input.right = true; btnRight.classList.add('pressed');
+            }
+            if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
+                if (state.screen === 'playing') setScreen('paused');
+                else if (state.screen === 'paused') setScreen('playing');
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+                state.input.left = false; btnLeft.classList.remove('pressed');
+            }
+            if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+                state.input.right = false; btnRight.classList.remove('pressed');
+            }
+        });
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (state.screen !== 'playing') return;
+            audio.init();
+            state.input.dragActive = true;
+            state.input.dragStartX = e.clientX;
+            state.input.dragDelta = 0;
+        });
+        window.addEventListener('pointermove', (e) => {
+            if (!state.input.dragActive || state.screen !== 'playing') return;
+            const dx = e.clientX - state.input.dragStartX;
+            state.input.dragDelta = Math.max(-1, Math.min(1, dx / (width * 0.24)));
+        });
+        window.addEventListener('pointerup', () => {
+            state.input.dragActive = false;
+            state.input.dragDelta = 0;
+        });
+
+        // Gyroscope
+        const btnGyro = document.getElementById('btn-gyro');
+        function handleOrientation(event) {
+            if (!state.input.gyroEnabled) return;
+            if (typeof event.gamma === 'number') {
+                state.input.gyroGamma = Math.max(-35, Math.min(35, event.gamma));
+            }
+        }
+        btnGyro.addEventListener('click', async () => {
+            audio.playTap();
+            if (state.input.gyroEnabled) {
+                state.input.gyroEnabled = false;
+                state.input.gyroGamma = 0;
+                window.removeEventListener('deviceorientation', handleOrientation);
+                btnGyro.classList.remove('ring-4', 'ring-teal-400');
+                showToast('Telefon Eğimi (Jiroskop) Kapalı');
+                return;
+            }
+            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                try {
+                    const perm = await DeviceOrientationEvent.requestPermission();
+                    if (perm === 'granted') {
+                        state.input.gyroEnabled = true;
+                        window.addEventListener('deviceorientation', handleOrientation);
+                        btnGyro.classList.add('ring-4', 'ring-teal-400');
+                        showToast('Telefon Eğimi Açık — Cihazı sağa sola eğ!');
+                    } else {
+                        showToast('Jiroskop izni reddedildi.');
+                    }
+                } catch (err) {
+                    showToast('Bu tarayıcıda jiroskop desteklenmiyor.');
+                }
+            } else if ('DeviceOrientationEvent' in window) {
+                state.input.gyroEnabled = true;
+                window.addEventListener('deviceorientation', handleOrientation);
+                btnGyro.classList.add('ring-4', 'ring-teal-400');
+                showToast('Telefon Eğimi Açık — Cihazı sağa sola eğ!');
+            } else {
+                showToast('Jiroskop sensörü bulunamadı.');
+            }
+        });
+
+        // Fullscreen Toggle (great for Android Chrome)
+        document.getElementById('btn-fullscreen').addEventListener('click', () => {
+            audio.playTap();
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen?.().catch(() => {});
+            } else {
+                document.exitFullscreen?.().catch(() => {});
+            }
+        });
+
+        // UI Navigation Buttons
+        document.getElementById('btn-play-campaign').addEventListener('click', () => { audio.playTap(); setScreen('levels'); });
+        document.getElementById('btn-play-endless').addEventListener('click', () => { audio.playTap(); startEndless(); });
+        document.getElementById('btn-back-menu').addEventListener('click', () => { audio.playTap(); setScreen('menu'); });
+        document.getElementById('btn-skip-opening').addEventListener('click', () => { audio.playTap(); finishOpeningAnimation(); });
+        document.getElementById('btn-sound').addEventListener('click', () => {
+            const on = audio.toggle();
+            document.getElementById('sound-icon').textContent = on ? '🔊' : '🔇';
+            if (on) audio.playTap();
+        });
+        document.getElementById('btn-pause').addEventListener('click', () => { audio.playTap(); if (state.screen === 'playing') setScreen('paused'); });
+        document.getElementById('btn-resume').addEventListener('click', () => { audio.playTap(); setScreen('playing'); });
+        document.getElementById('btn-restart-pause').addEventListener('click', () => {
+            audio.playTap();
+            if (state.mode === 'campaign') startLevel(state.currentLevelIndex);
+            else startEndless();
+        });
+        document.getElementById('btn-quit-menu').addEventListener('click', () => { audio.playTap(); setScreen('menu'); });
+        document.getElementById('btn-result-menu').addEventListener('click', () => { audio.playTap(); setScreen('menu'); });
+
+        // --- 9. OPENING CINEMATIC UPDATE ---
+        function easeOutCubic(x) { return 1 - Math.pow(1 - x, 3); }
+        function easeOutBack(x) {
+            const c1 = 1.70158, c3 = c1 + 1;
+            return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
+        }
+
+        function updateOpening(dt) {
+            const op = state.opening;
+            op.t += dt;
+            const t = op.t;
+
+            // Phase 1: Dawn sunrise & camera pull-back (0 - 1.8s)
+            op.sunProgress = Math.min(1, t / 1.8);
+            op.cameraZoom = 1.12 - 0.12 * easeOutCubic(Math.min(1, t / 3.2));
+
+            const card = document.getElementById('opening-card');
+            if (t > 0.25 && card.classList.contains('opacity-0')) {
+                card.classList.remove('opacity-0');
+                card.classList.add('opacity-100', 'cinematic-title');
+            }
+
+            // Phase 2: Pier rises from ocean with splash (1.2 - 2.6s)
+            if (t < 1.2) {
+                op.pierOffsetY = height * 0.34;
+            } else {
+                const p = Math.min(1, (t - 1.2) / 1.1);
+                op.pierOffsetY = height * 0.34 * (1 - easeOutBack(p));
+                if (!op.pierSplashed && t >= 1.35) {
+                    op.pierSplashed = true;
+                    document.getElementById('opening-subtitle').textContent = 'İskele dalgalardan yükseliyor!';
+                    spawnWaterSplash(width / 2 - 40, height * 0.78);
+                    spawnWaterSplash(width / 2 + 40, height * 0.78);
+                    audio.playSplash();
+                    haptic(25);
+                }
+            }
+
+            state.beam.x = width / 2;
+            state.beam.y = height * 0.55 + op.pierOffsetY;
+
+            // Phase 3: Beach ball drops from sky & bounces twice (2.4 - 4.2s)
+            if (t < 2.4) {
+                op.ballDropY = -height * 0.55;
+            } else if (t < 3.05) {
+                // Free-fall down to pier
+                const p = (t - 2.4) / 0.65;
+                op.ballDropY = -height * 0.55 * (1 - p * p);
+                op.ballScaleX = 0.94;
+                op.ballScaleY = 1.07;
+            } else if (t < 3.65) {
+                // Bounce 1
+                if (!op.bounced1) {
+                    op.bounced1 = true;
+                    document.getElementById('opening-subtitle').textContent = 'Denge zamanı!';
+                    audio.playBounce(0.95);
+                    triggerShake(7, 0.2);
+                    haptic([25, 15, 15]);
+                    spawnCollectParticles(state.beam.x, state.beam.y - state.beam.thickness / 2, '#fef08a');
+                }
+                const p = (t - 3.05) / 0.6;
+                op.ballDropY = -Math.sin(p * Math.PI) * 95;
+                if (p < 0.16) {
+                    op.ballScaleX = 1.26; op.ballScaleY = 0.76;
+                } else {
+                    op.ballScaleX += (1 - op.ballScaleX) * Math.min(1, dt * 12);
+                    op.ballScaleY += (1 - op.ballScaleY) * Math.min(1, dt * 12);
+                }
+            } else if (t < 4.1) {
+                // Bounce 2 (smaller)
+                if (!op.bounced2) {
+                    op.bounced2 = true;
+                    audio.playBounce(0.55);
+                    triggerShake(3, 0.12);
+                    haptic(15);
+                }
+                const p = (t - 3.65) / 0.45;
+                op.ballDropY = -Math.sin(p * Math.PI) * 32;
+                if (p < 0.2) {
+                    op.ballScaleX = 1.14; op.ballScaleY = 0.88;
+                } else {
+                    op.ballScaleX += (1 - op.ballScaleX) * Math.min(1, dt * 14);
+                    op.ballScaleY += (1 - op.ballScaleY) * Math.min(1, dt * 14);
+                }
+            } else {
+                op.ballDropY = 0;
+                op.ballScaleX = 1;
+                op.ballScaleY = 1;
+            }
+
+            // Phase 4: Shells shimmer in (3.7 - 4.5s)
+            if (t > 3.7) {
+                op.shellsAlpha = Math.min(1, (t - 3.7) / 0.65);
+            } else {
+                op.shellsAlpha = 0;
+            }
+
+            updateBallWorldPosition();
+            state.ball.worldY += op.ballDropY;
+
+            if (t >= op.duration) {
+                finishOpeningAnimation();
+            }
+        }
+
+        // --- 10. PHYSICS & POWER-UP SIMULATION ---
+        function getActiveConfig() {
+            if (state.mode === 'campaign') return LEVELS[state.currentLevelIndex];
+            const difficultyScale = Math.min(1.6, 1 + state.elapsedTime / 75);
+            return {
+                tiltSpeed: 2.0,
+                gravity: 760 * difficultyScale,
+                friction: 0.993,
+                windStrength: Math.min(230, 60 + state.elapsedTime * 3.2),
+                windInterval: Math.max(2.6, 4.5 - state.elapsedTime * 0.025),
+                movingPivot: true,
+                pivotAmpX: Math.min(50, 15 + state.elapsedTime * 0.5),
+                pivotAmpY: Math.min(24, 10 + state.elapsedTime * 0.2),
+                pivotSpeed: Math.min(2.2, 1.3 + state.elapsedTime * 0.012)
+            };
+        }
+
+        function updateBallWorldPosition() {
+            const { beam, ball } = state;
+            const cos = Math.cos(beam.angle);
+            const sin = Math.sin(beam.angle);
+            const normalOffset = beam.thickness / 2 + ball.radius;
+            ball.worldX = beam.x + ball.s * cos + normalOffset * sin;
+            ball.worldY = beam.y + ball.s * sin - normalOffset * cos;
+        }
+
+        function spawnCollectParticles(x, y, color = '#fbbf24') {
+            for (let i = 0; i < 16; i++) {
+                const ang = (Math.PI * 2 * i) / 16 + Math.random() * 0.3;
+                const spd = 70 + Math.random() * 140;
+                state.particles.push({
+                    x, y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd - 40,
+                    size: 3 + Math.random() * 4,
+                    alpha: 1, color
+                });
+            }
+        }
+
+        function spawnWaterSplash(x, y) {
+            for (let i = 0; i < 28; i++) {
+                const ang = -Math.PI * (0.1 + Math.random() * 0.8);
+                const spd = 120 + Math.random() * 240;
+                state.splashes.push({
+                    x: x + (Math.random() - 0.5) * 24, y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    size: 4 + Math.random() * 5,
+                    alpha: 1
+                });
+            }
+        }
+
+        function updatePhysics(rawDt) {
+            // Tick active power-up timers in real time
+            Object.keys(state.activePowerUps).forEach(k => {
+                if (state.activePowerUps[k] > 0) {
+                    state.activePowerUps[k] = Math.max(0, state.activePowerUps[k] - rawDt);
+                }
+            });
+
+            // Slow-Mo time scaling!
+            const timeScale = state.activePowerUps.slowmo > 0 ? 0.55 : 1.0;
+            const dt = rawDt * timeScale;
+
+            const cfg = getActiveConfig();
+            state.elapsedTime += rawDt;
+
+            // Periodic Power-Up spawning in Endless Mode
+            if (state.mode === 'endless') {
+                state.powerUpSpawnTimer -= rawDt;
+                if (state.powerUpSpawnTimer <= 0) {
+                    state.powerUpSpawnTimer = 9 + Math.random() * 5;
+                    spawnEndlessPowerUp();
+                }
+            }
+
+            // Moving Pivot
+            state.beam.baseX = width / 2;
+            state.beam.baseY = height * 0.55;
+            if (cfg.movingPivot) {
+                const t = state.elapsedTime * (cfg.pivotSpeed || 1.5);
+                state.beam.x = state.beam.baseX + Math.sin(t * 0.8) * (cfg.pivotAmpX || 0);
+                state.beam.y = state.beam.baseY + Math.sin(t) * (cfg.pivotAmpY || 14);
+            } else {
+                state.beam.x = state.beam.baseX;
+                state.beam.y = state.beam.baseY;
+            }
+
+            // Wind Gusts (blocked by Wind Shield!)
+            if (cfg.windStrength > 0) {
+                state.wind.timer += dt;
+                if (state.wind.timer >= state.wind.nextChange) {
+                    state.wind.timer = 0;
+                    state.wind.nextChange = cfg.windInterval * (0.8 + Math.random() * 0.4);
+                    const roll = Math.random();
+                    if (roll < 0.25) state.wind.targetForce = 0;
+                    else {
+                        const dir = Math.random() > 0.5 ? 1 : -1;
+                        state.wind.targetForce = dir * cfg.windStrength * (0.75 + Math.random() * 0.35);
+                    }
+                }
+                state.wind.currentForce += (state.wind.targetForce - state.wind.currentForce) * Math.min(1, dt * 2.4);
+            }
+
+            // Beam Tilt Input (responsive even during slow-mo!)
+            let tiltInput = 0;
+            if (state.input.left) tiltInput -= 1;
+            if (state.input.right) tiltInput += 1;
+
+            if (state.input.dragActive && Math.abs(state.input.dragDelta) > 0.04) {
+                const targetAng = state.input.dragDelta * state.beam.maxAngle;
+                tiltInput = Math.max(-1.4, Math.min(1.4, (targetAng - state.beam.angle) * 4.5));
+            } else if (state.input.gyroEnabled && Math.abs(state.input.gyroGamma) > 1.5) {
+                const targetAng = (state.input.gyroGamma / 30) * state.beam.maxAngle;
+                tiltInput = Math.max(-1.4, Math.min(1.4, (targetAng - state.beam.angle) * 4.0));
+            }
+
+            state.beam.angularVel += tiltInput * cfg.tiltSpeed * 6.5 * dt;
+            state.beam.angularVel *= Math.pow(0.06, dt);
+            state.beam.angle += state.beam.angularVel * dt;
+            if (state.beam.angle > state.beam.maxAngle) {
+                state.beam.angle = state.beam.maxAngle; state.beam.angularVel = 0;
+            } else if (state.beam.angle < -state.beam.maxAngle) {
+                state.beam.angle = -state.beam.maxAngle; state.beam.angularVel = 0;
+            }
+
+            // Rolling Ball Physics
+            if (state.ball.onBeam) {
+                const slopeAccel = (5 / 7) * cfg.gravity * Math.sin(state.beam.angle);
+                const windAccel = state.activePowerUps.shield > 0 ? 0 : state.wind.currentForce;
+
+                state.ball.v += (slopeAccel + windAccel) * dt;
+                state.ball.v *= Math.pow(cfg.friction, dt * 60);
+                state.ball.s += state.ball.v * dt;
+                state.ball.rotation += (state.ball.v * dt) / state.ball.radius;
+
+                if (Math.abs(state.ball.v) > 160) {
+                    audio.playWoodCreak(Math.min(1, Math.abs(state.ball.v) / 420));
+                }
+
+                updateBallWorldPosition();
+                state.ball.trail.push({ x: state.ball.worldX, y: state.ball.worldY, alpha: 0.55 });
+                if (state.ball.trail.length > 14) state.ball.trail.shift();
+
+                state.score += rawDt * 12;
+
+                // Collectibles: Magnet pulls nearby shells along the beam!
+                const magnetRange = state.activePowerUps.magnet > 0 ? state.beam.width * 0.52 : 0;
+                state.shells.forEach(shell => {
+                    if (shell.collected) return;
+                    const dist = state.ball.s - shell.s;
+                    if (magnetRange > 0 && Math.abs(dist) < magnetRange) {
+                        shell.s += Math.sign(dist) * Math.min(Math.abs(dist), 260 * rawDt);
+                    }
+                    if (Math.abs(state.ball.s - shell.s) < state.ball.radius + 18) {
+                        shell.collected = true;
+                        state.shellsCollected++;
+                        state.combo++;
+                        state.score += shell.isPearl ? 250 : 100;
+                        audio.playShellCollect(state.combo);
+                        haptic(18);
+
+                        const cos = Math.cos(state.beam.angle), sin = Math.sin(state.beam.angle);
+                        const sx = state.beam.x + shell.s * cos + (state.beam.thickness / 2 + 18) * sin;
+                        const sy = state.beam.y + shell.s * sin - (state.beam.thickness / 2 + 18) * cos;
+                        spawnCollectParticles(sx, sy, shell.isPearl ? '#f0abfc' : '#fbbf24');
+
+                        if (state.mode === 'endless') {
+                            spawnEndlessShell();
+                        } else if (state.shellsCollected >= state.totalShells) {
+                            state.goal.active = true;
+                            showToast('Tüm kabuklar toplandı! Tiki Fenerine gir!');
+                            haptic([30, 20, 40]);
+                        }
+                    }
+                });
+
+                // Collectibles: Power-ups on beam
+                state.powerUpsOnBeam.forEach(pu => {
+                    if (pu.collected) return;
+                    if (Math.abs(state.ball.s - pu.s) < state.ball.radius + 22) {
+                        pu.collected = true;
+                        const def = POWERUP_TYPES[pu.type];
+                        state.activePowerUps[pu.type] = def.duration;
+                        state.score += 150;
+                        audio.playPowerUp(pu.type);
+                        haptic([25, 20, 35]);
+
+                        const cos = Math.cos(state.beam.angle), sin = Math.sin(state.beam.angle);
+                        const px = state.beam.x + pu.s * cos + (state.beam.thickness / 2 + 22) * sin;
+                        const py = state.beam.y + pu.s * sin - (state.beam.thickness / 2 + 22) * cos;
+                        spawnCollectParticles(px, py, def.color);
+                        showToast(`${def.icon} ${def.label} aktif! (${def.duration}s)`);
+                    }
+                });
+
+                // Campaign Goal Beacon
+                if (state.mode === 'campaign' && state.goal.active) {
+                    const distToGoal = Math.abs(state.ball.s - state.goal.s);
+                    if (distToGoal < state.goal.width * 0.55 && Math.abs(state.ball.v) < 220) {
+                        state.goal.holdProgress += rawDt / state.goal.requiredHold;
+                        if (state.goal.holdProgress >= 1) {
+                            handleLevelComplete();
+                            return;
+                        }
+                    } else {
+                        state.goal.holdProgress = Math.max(0, state.goal.holdProgress - rawDt * 0.8);
+                    }
+                }
+
+                // Fall Off Edge
+                const halfWidth = state.beam.width / 2;
+                if (Math.abs(state.ball.s) > halfWidth + state.ball.radius * 0.35) {
+                    state.ball.onBeam = false;
+                    const cos = Math.cos(state.beam.angle), sin = Math.sin(state.beam.angle);
+                    state.ball.vx = state.ball.v * cos + (state.ball.s > 0 ? 55 : -55);
+                    state.ball.vy = state.ball.v * sin + 40;
+                }
+            } else {
+                state.ball.vy += 1150 * rawDt;
+                state.ball.worldX += state.ball.vx * rawDt;
+                state.ball.worldY += state.ball.vy * rawDt;
+                state.ball.rotation += (state.ball.vx * rawDt) / state.ball.radius;
+                const waterSurfaceY = height * 0.82;
+                if (state.ball.worldY >= waterSurfaceY) {
+                    audio.playSplash();
+                    haptic([60, 30, 90]);
+                    spawnWaterSplash(state.ball.worldX, waterSurfaceY);
+                    handleGameOver();
+                    return;
+                }
+            }
+
+            updateHUD();
+        }
+
+        function updateAmbient(dt) {
+            if (state.shakeTime > 0) {
+                state.shakeTime = Math.max(0, state.shakeTime - dt);
+                if (state.shakeTime === 0) state.shakeAmp = 0;
+            }
+            state.clouds.forEach(c => {
+                c.x += c.speed * dt;
+                if (c.x > width + 140) c.x = -140;
+            });
+            state.seagulls.forEach(g => {
+                g.x += g.speed * g.dir * dt;
+                g.wingPhase += 6.5 * dt;
+                if (g.dir === 1 && g.x > width + 80) g.x = -80;
+                if (g.dir === -1 && g.x < -80) g.x = width + 80;
+            });
+            const windFactor = state.wind.currentForce / 140;
+            state.windParticles.forEach(wp => {
+                wp.x += (wp.speed * 0.35 + windFactor * wp.speed * 1.8) * dt;
+                if (wp.x > width + 60) wp.x = -60;
+                if (wp.x < -60) wp.x = width + 60;
+            });
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; p.alpha -= dt * 1.7;
+                if (p.alpha <= 0) state.particles.splice(i, 1);
+            }
+            for (let i = state.splashes.length - 1; i >= 0; i--) {
+                const sp = state.splashes[i];
+                sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vy += 580 * dt; sp.alpha -= dt * 1.3;
+                if (sp.alpha <= 0) state.splashes.splice(i, 1);
+            }
+            state.ball.trail.forEach(t => t.alpha *= 0.9);
+        }
+
+        function handleLevelComplete() {
+            audio.playVictory();
+            haptic([35, 30, 35, 30, 60]);
+            const cfg = LEVELS[state.currentLevelIndex];
+            const timeBonus = Math.max(0, Math.round((cfg.targetTime * 1.8 - state.elapsedTime) * 15));
+            state.score += timeBonus + 300;
+
+            let stars = 1;
+            if (state.elapsedTime <= cfg.targetTime * 1.35) stars = 2;
+            if (state.elapsedTime <= cfg.targetTime) stars = 3;
+
+            const prevStars = saveData.stars[cfg.id] || 0;
+            if (stars > prevStars) { saveData.stars[cfg.id] = stars; persistSave(); }
+
+            document.getElementById('result-emoji').textContent = '🏆';
+            document.getElementById('result-title').textContent = 'İskele Tamamlandı!';
+            document.getElementById('result-subtitle').textContent = `${cfg.name} başarıyla geçildi!`;
+
+            const starsEl = document.getElementById('result-stars');
+            starsEl.classList.remove('hidden');
+            starsEl.innerHTML = [1, 2, 3].map(s =>
+                `<span class="${s <= stars ? 'text-amber-400 drop-shadow' : 'text-slate-300'}">★</span>`
+            ).join('');
+
+            document.getElementById('result-score').textContent = Math.floor(state.score);
+            document.getElementById('result-shells').textContent = `${state.shellsCollected}/${state.totalShells}`;
+            document.getElementById('result-time').textContent = `${state.elapsedTime.toFixed(1)}s`;
+
+            const primaryBtn = document.getElementById('btn-result-primary');
+            if (state.currentLevelIndex < LEVELS.length - 1) {
+                primaryBtn.innerHTML = '▶ Sonraki Bölüm';
+                primaryBtn.onclick = () => { audio.playTap(); startLevel(state.currentLevelIndex + 1); };
+            } else {
+                primaryBtn.innerHTML = '🌊 Sonsuz Mod';
+                primaryBtn.onclick = () => { audio.playTap(); startEndless(); };
+            }
+            setScreen('result');
+        }
+
+        function handleGameOver() {
+            document.getElementById('result-stars').classList.add('hidden');
+            document.getElementById('result-emoji').textContent = '🌊';
+            document.getElementById('result-title').textContent = 'Cup!';
+
+            if (state.mode === 'endless') {
+                const isNewRecord = state.elapsedTime > saveData.endlessBestTime;
+                if (isNewRecord) {
+                    saveData.endlessBestTime = state.elapsedTime;
+                    saveData.endlessBestScore = Math.max(saveData.endlessBestScore, Math.floor(state.score));
+                    persistSave();
+                }
+                document.getElementById('result-subtitle').textContent = isNewRecord
+                    ? '🎉 Yeni Sonsuz Mod Rekoru!'
+                    : `En İyi Süre: ${saveData.endlessBestTime.toFixed(1)}s`;
+                document.getElementById('result-shells').textContent = `${state.shellsCollected}`;
+            } else {
+                document.getElementById('result-subtitle').textContent = 'Top sahil dalgalarına yuvarlandı!';
+                document.getElementById('result-shells').textContent = `${state.shellsCollected}/${state.totalShells}`;
+            }
+
+            document.getElementById('result-score').textContent = Math.floor(state.score);
+            document.getElementById('result-time').textContent = `${state.elapsedTime.toFixed(1)}s`;
+
+            const primaryBtn = document.getElementById('btn-result-primary');
+            primaryBtn.innerHTML = '↻ Tekrar Dene';
+            primaryBtn.onclick = () => {
+                audio.playTap();
+                if (state.mode === 'campaign') startLevel(state.currentLevelIndex);
+                else startEndless();
+            };
+            setScreen('result');
+        }
+
+        // --- 11. RENDERING ---
+        function drawSkyAndSun() {
+            const theme = state.mode === 'campaign' ? LEVELS[state.currentLevelIndex].skyTheme : 'morning';
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, height * 0.84);
+            if (theme === 'sunset') {
+                skyGrad.addColorStop(0, '#1e3a8a'); skyGrad.addColorStop(0.45, '#f97316'); skyGrad.addColorStop(1, '#fde047');
+            } else if (theme === 'storm') {
+                skyGrad.addColorStop(0, '#1e293b'); skyGrad.addColorStop(0.55, '#0284c7'); skyGrad.addColorStop(1, '#bae6fd');
+            } else if (state.screen === 'opening' && state.opening.sunProgress < 1) {
+                const p = state.opening.sunProgress;
+                skyGrad.addColorStop(0, p < 0.5 ? '#1e3a8a' : '#0ea5e9');
+                skyGrad.addColorStop(0.55, p < 0.5 ? '#fb923c' : '#7dd3fc');
+                skyGrad.addColorStop(1, '#fef9c3');
+            } else {
+                skyGrad.addColorStop(0, '#0ea5e9'); skyGrad.addColorStop(0.55, '#7dd3fc'); skyGrad.addColorStop(1, '#fef9c3');
+            }
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            const sunX = width * 0.82;
+            const targetSunY = theme === 'sunset' ? height * 0.36 : height * 0.17;
+            const sunY = state.screen === 'opening'
+                ? height * 0.72 + (targetSunY - height * 0.72) * easeOutCubic(state.opening.sunProgress)
+                : targetSunY;
+            const sunR = Math.min(width, height) * 0.085;
+
+            const halo = ctx.createRadialGradient(sunX, sunY, sunR * 0.2, sunX, sunY, sunR * 3.6);
+            halo.addColorStop(0, 'rgba(254, 240, 138, 0.9)');
+            halo.addColorStop(0.4, 'rgba(253, 224, 71, 0.28)');
+            halo.addColorStop(1, 'rgba(253, 224, 71, 0)');
+            ctx.fillStyle = halo;
+            ctx.beginPath(); ctx.arc(sunX, sunY, sunR * 3.6, 0, Math.PI * 2); ctx.fill();
+
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath(); ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2); ctx.fill();
+
+            state.clouds.forEach(c => {
+                ctx.save(); ctx.translate(c.x, c.y); ctx.scale(c.scale, c.scale);
+                ctx.fillStyle = theme === 'sunset' ? 'rgba(255, 237, 213, 0.72)' : 'rgba(255, 255, 255, 0.84)';
+                ctx.beginPath();
+                ctx.arc(0, 0, 26, 0, Math.PI * 2); ctx.arc(24, -6, 32, 0, Math.PI * 2);
+                ctx.arc(54, 0, 24, 0, Math.PI * 2); ctx.arc(26, 10, 26, 0, Math.PI * 2);
+                ctx.fill(); ctx.restore();
+            });
+
+            state.seagulls.forEach(g => {
+                ctx.save(); ctx.translate(g.x, g.y); ctx.scale(g.scale * g.dir, g.scale);
+                const flap = Math.sin(g.wingPhase) * 7;
+                ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(-14, flap); ctx.quadraticCurveTo(-6, -8, 0, 0); ctx.quadraticCurveTo(6, -8, 14, flap);
+                ctx.stroke(); ctx.restore();
+            });
+        }
+
+        function drawDistantShoreAndPierPilings() {
+            const horizonY = height * 0.74;
+            ctx.fillStyle = '#fcd34d';
+            ctx.beginPath();
+            ctx.moveTo(0, horizonY + 8);
+            ctx.quadraticCurveTo(width * 0.25, horizonY - 14, width * 0.55, horizonY + 4);
+            ctx.quadraticCurveTo(width * 0.82, horizonY + 16, width, horizonY - 6);
+            ctx.lineTo(width, height); ctx.lineTo(0, height); ctx.closePath(); ctx.fill();
+
+            const umbX = Math.max(45, width * 0.11), umbY = horizonY - 2;
+            ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.moveTo(umbX, umbY + 8); ctx.lineTo(umbX - 4, umbY - 26); ctx.stroke();
+            ctx.fillStyle = '#f43f5e';
+            ctx.beginPath(); ctx.arc(umbX - 4, umbY - 24, 18, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath(); ctx.arc(umbX - 4, umbY - 24, 9, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+
+            const { x, y } = state.beam;
+            const pilingW = 22;
+            const woodGrad = ctx.createLinearGradient(x - pilingW / 2, y, x + pilingW / 2, y);
+            woodGrad.addColorStop(0, '#78350f'); woodGrad.addColorStop(0.5, '#b45309'); woodGrad.addColorStop(1, '#451a03');
+            ctx.fillStyle = woodGrad;
+            ctx.fillRect(x - pilingW / 2, y, pilingW, height - y + 60);
+
+            ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 3;
+            for (let r = 0; r < 3; r++) {
+                ctx.beginPath();
+                ctx.moveTo(x - pilingW / 2 - 1, y + 24 + r * 5);
+                ctx.lineTo(x + pilingW / 2 + 1, y + 26 + r * 5);
+                ctx.stroke();
+            }
+        }
+
+        function drawOceanWaves(time) {
+            const baseWaterY = height * 0.80;
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath(); ctx.moveTo(0, height);
+            for (let x = 0; x <= width + 20; x += 20) {
+                ctx.lineTo(x, baseWaterY - 8 + Math.sin(x * 0.015 + time * 2.1) * 7);
+            }
+            ctx.lineTo(width, height); ctx.closePath(); ctx.fill();
+
+            const surfGrad = ctx.createLinearGradient(0, baseWaterY, 0, height);
+            surfGrad.addColorStop(0, '#14b8a6'); surfGrad.addColorStop(0.45, '#0ea5e9'); surfGrad.addColorStop(1, '#0369a1');
+            ctx.fillStyle = surfGrad;
+            ctx.beginPath(); ctx.moveTo(0, height);
+            for (let x = 0; x <= width + 16; x += 16) {
+                ctx.lineTo(x, baseWaterY + 8 + Math.sin(x * 0.022 - time * 2.8) * 9);
+            }
+            ctx.lineTo(width, height); ctx.closePath(); ctx.fill();
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)'; ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            for (let x = 0; x <= width + 16; x += 16) {
+                const wy = baseWaterY + 8 + Math.sin(x * 0.022 - time * 2.8) * 9;
+                if (x === 0) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+            }
+            ctx.stroke();
+        }
+
+        function drawWindStreaks() {
+            if (Math.abs(state.wind.currentForce) < 12) return;
+            const alphaMult = Math.min(1, Math.abs(state.wind.currentForce) / 150);
+            ctx.save();
+            ctx.strokeStyle = `rgba(255, 255, 255, ${0.42 * alphaMult})`;
+            ctx.lineWidth = 2; ctx.lineCap = 'round';
+            state.windParticles.forEach(wp => {
+                ctx.beginPath();
+                ctx.moveTo(wp.x, wp.y);
+                ctx.lineTo(wp.x + wp.len, wp.y + Math.sin(wp.x * 0.03) * 3);
+                ctx.stroke();
+            });
+            ctx.restore();
+        }
+
+        function drawBalanceBeamAndProps(time) {
+            const { beam, goal, shells, powerUpsOnBeam } = state;
+            ctx.save();
+            ctx.translate(beam.x, beam.y);
+            ctx.rotate(beam.angle);
+            const halfW = beam.width / 2, halfH = beam.thickness / 2;
+
+            // Campaign Goal Beacon
+            if (state.mode === 'campaign') {
+                const gx = goal.s, gw = goal.width, active = goal.active;
+                ctx.fillStyle = active ? 'rgba(45, 212, 191, 0.28)' : 'rgba(148, 163, 184, 0.22)';
+                ctx.beginPath(); ctx.roundRect(gx - gw / 2, -halfH - 36, gw, 36, [10, 10, 0, 0]); ctx.fill();
+                if (active && goal.holdProgress > 0) {
+                    ctx.fillStyle = 'rgba(251, 191, 36, 0.65)';
+                    const fillH = 36 * Math.min(1, goal.holdProgress);
+                    ctx.beginPath(); ctx.roundRect(gx - gw / 2, -halfH - fillH, gw, fillH, 6); ctx.fill();
+                }
+                [-gw / 2, gw / 2].forEach(px => {
+                    ctx.fillStyle = '#78350f'; ctx.fillRect(gx + px - 3, -halfH - 32, 6, 32);
+                    ctx.fillStyle = active ? '#fbbf24' : '#94a3b8';
+                    ctx.beginPath(); ctx.arc(gx + px, -halfH - 34, 6, 0, Math.PI * 2); ctx.fill();
+                });
+            }
+
+            // Wooden Plank
+            const plankGrad = ctx.createLinearGradient(0, -halfH, 0, halfH);
+            plankGrad.addColorStop(0, '#f59e0b'); plankGrad.addColorStop(0.25, '#d97706');
+            plankGrad.addColorStop(0.85, '#92400e'); plankGrad.addColorStop(1, '#78350f');
+            ctx.fillStyle = plankGrad;
+            ctx.beginPath(); ctx.roundRect(-halfW, -halfH, beam.width, beam.thickness, 10); ctx.fill();
+
+            ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(-halfW + 8, -halfH + 1.5); ctx.lineTo(halfW - 8, -halfH + 1.5); ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(69, 26, 3, 0.35)'; ctx.lineWidth = 1.5;
+            for (let px = -halfW + 36; px < halfW - 10; px += 36) {
+                ctx.beginPath(); ctx.moveTo(px, -halfH + 3); ctx.lineTo(px, halfH - 3); ctx.stroke();
+            }
+
+            [-halfW + 7, halfW - 7].forEach(bx => {
+                ctx.fillStyle = '#451a03'; ctx.beginPath(); ctx.arc(bx, 0, 4, 0, Math.PI * 2); ctx.fill();
+            });
+
+            ctx.fillStyle = '#fbbf24'; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+            // Shells & Pearls
+            const itemAlpha = state.screen === 'opening' ? state.opening.shellsAlpha : 1;
+            ctx.save();
+            ctx.globalAlpha = itemAlpha;
+            shells.forEach(shell => {
+                if (shell.collected) return;
+                const bobY = -halfH - 17 + Math.sin(time * 4 + shell.bobPhase) * 4;
+                ctx.save(); ctx.translate(shell.s, bobY);
+                ctx.fillStyle = shell.isPearl ? 'rgba(240, 171, 252, 0.3)' : 'rgba(253, 224, 71, 0.35)';
+                ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill();
+                if (shell.isPearl) {
+                    const pearlGrad = ctx.createRadialGradient(-4, -4, 2, 0, 0, 11);
+                    pearlGrad.addColorStop(0, '#ffffff'); pearlGrad.addColorStop(0.55, '#fae8ff'); pearlGrad.addColorStop(1, '#d946ef');
+                    ctx.fillStyle = pearlGrad; ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+                } else {
+                    ctx.fillStyle = '#fbbf24'; ctx.strokeStyle = '#b45309'; ctx.lineWidth = 1.6;
+                    ctx.beginPath(); ctx.arc(0, 2, 11, Math.PI * 1.1, Math.PI * 1.9);
+                    ctx.lineTo(4, 10); ctx.lineTo(-4, 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+                }
+                ctx.restore();
+            });
+
+            // Power-Ups on Beam
+            powerUpsOnBeam.forEach(pu => {
+                if (pu.collected) return;
+                const def = POWERUP_TYPES[pu.type];
+                const bobY = -halfH - 25 + Math.sin(time * 3.6 + pu.bobPhase) * 5;
+                ctx.save(); ctx.translate(pu.s, bobY);
+                // Pulsing aura ring
+                const pulse = 1 + Math.sin(time * 6) * 0.14;
+                ctx.fillStyle = def.glow;
+                ctx.beginPath(); ctx.arc(0, 0, 19 * pulse, 0, Math.PI * 2); ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = def.color;
+                ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+                ctx.font = '16px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(def.icon, 0, 1);
+                ctx.restore();
+            });
+            ctx.restore();
+
+            ctx.restore();
+        }
+
+        function drawRollingBeachBall(time) {
+            const { ball } = state;
+            ball.trail.forEach((pt, idx) => {
+                const ratio = (idx + 1) / ball.trail.length;
+                ctx.fillStyle = `rgba(255, 255, 255, ${pt.alpha * 0.35 * ratio})`;
+                ctx.beginPath(); ctx.arc(pt.x, pt.y, ball.radius * ratio * 0.72, 0, Math.PI * 2); ctx.fill();
+            });
+
+            ctx.save();
+            ctx.translate(ball.worldX, ball.worldY);
+
+            // Magnet Aura Ring around Ball
+            if (state.activePowerUps.magnet > 0) {
+                const r = ball.radius + 10 + Math.sin(time * 8) * 5;
+                ctx.strokeStyle = 'rgba(6, 182, 212, 0.75)';
+                ctx.lineWidth = 2.5;
+                ctx.setLineDash([7, 6]);
+                ctx.beginPath(); ctx.arc(0, 0, r, time * 2, time * 2 + Math.PI * 2); ctx.stroke();
+                ctx.setLineDash([]);
+            }
+
+            // Wind Shield Dome around Ball
+            if (state.activePowerUps.shield > 0) {
+                const r = ball.radius + 9;
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.18)';
+                ctx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
+                ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+            }
+
+            // Apply Squash & Stretch during Opening Bounce
+            if (state.screen === 'opening') {
+                ctx.scale(state.opening.ballScaleX, state.opening.ballScaleY);
+            }
+
+            if (ball.onBeam && state.screen !== 'opening') {
+                ctx.save(); ctx.rotate(state.beam.angle);
+                ctx.fillStyle = 'rgba(69, 26, 3, 0.28)';
+                ctx.beginPath(); ctx.ellipse(0, ball.radius - 1, ball.radius * 0.85, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+            }
+
+            ctx.save();
+            ctx.rotate(ball.rotation);
+            ctx.beginPath(); ctx.arc(0, 0, ball.radius, 0, Math.PI * 2); ctx.clip();
+            ctx.fillStyle = '#fffbeb';
+            ctx.fillRect(-ball.radius, -ball.radius, ball.radius * 2, ball.radius * 2);
+            ['#f43f5e', '#06b6d4', '#f59e0b'].forEach((col, i) => {
+                ctx.save(); ctx.rotate((i * Math.PI * 2) / 3);
+                ctx.fillStyle = col;
+                ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, ball.radius * 1.1, -0.45, 0.45); ctx.closePath(); ctx.fill();
+                ctx.restore();
+            });
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath(); ctx.arc(0, 0, ball.radius * 0.25, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+
+            const shadeGrad = ctx.createRadialGradient(-ball.radius * 0.35, -ball.radius * 0.35, ball.radius * 0.1, 0, 0, ball.radius);
+            shadeGrad.addColorStop(0, 'rgba(255, 255, 255, 0.65)');
+            shadeGrad.addColorStop(0.45, 'rgba(255, 255, 255, 0.05)');
+            shadeGrad.addColorStop(1, 'rgba(15, 23, 42, 0.32)');
+            ctx.fillStyle = shadeGrad;
+            ctx.beginPath(); ctx.arc(0, 0, ball.radius, 0, Math.PI * 2); ctx.fill();
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)'; ctx.lineWidth = 1.5; ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawParticles() {
+            state.particles.forEach(p => {
+                ctx.fillStyle = p.color; ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill();
+            });
+            state.splashes.forEach(sp => {
+                ctx.fillStyle = '#e0f2fe'; ctx.globalAlpha = Math.max(0, sp.alpha);
+                ctx.beginPath(); ctx.arc(sp.x, sp.y, sp.size, 0, Math.PI * 2); ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+        }
+
+        // --- 12. MAIN LOOP ---
+        let lastTimestamp = 0;
+        function gameLoop(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const dt = Math.min(0.05, Math.max(0.001, (timestamp - lastTimestamp) / 1000));
+            lastTimestamp = timestamp;
+            const timeSec = timestamp / 1000;
+
+            if (state.screen === 'opening') {
+                updateOpening(dt);
+                updateAmbient(dt);
+            } else if (state.screen === 'playing') {
+                updatePhysics(dt);
+                updateAmbient(dt);
+            } else {
+                updateAmbient(dt);
+                if (state.screen === 'menu' || state.screen === 'levels') {
+                    state.beam.x = width / 2;
+                    state.beam.y = height * 0.58;
+                    state.beam.angle = Math.sin(timeSec * 1.1) * 0.14;
+                    state.ball.s = Math.sin(timeSec * 1.1 - 0.5) * (state.beam.width * 0.24);
+                    state.ball.rotation = state.ball.s / state.ball.radius;
+                    updateBallWorldPosition();
+                }
+            }
+
+            ctx.save();
+            // Micro screen shake & opening camera zoom
+            if (state.screen === 'opening' && state.opening.cameraZoom !== 1) {
+                const z = state.opening.cameraZoom;
+                ctx.translate(width / 2, height / 2);
+                ctx.scale(z, z);
+                ctx.translate(-width / 2, -height / 2);
+            }
+            if (state.shakeTime > 0) {
+                ctx.translate((Math.random() - 0.5) * state.shakeAmp * 2, (Math.random() - 0.5) * state.shakeAmp * 2);
+            }
+
+            drawSkyAndSun();
+            drawWindStreaks();
+            drawDistantShoreAndPierPilings();
+            drawBalanceBeamAndProps(timeSec);
+            drawRollingBeachBall(timeSec);
+            drawOceanWaves(timeSec);
+            drawParticles();
+
+            ctx.restore();
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = () => {
+            refreshMenuStats();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
